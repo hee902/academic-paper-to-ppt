@@ -1,10 +1,12 @@
 # Academic Paper to PPT
 
+> **v0.1.1** 是维护版本，补充明确组内检验和评分程序的 B 阶段比较身份防护，并改进 UTF-8 与运行时路径诊断。详见[维护边界](references/maintenance-guards.md)。
+
 将完整学术论文转为有证据索引、自然讲稿和实际渲染审阅的可编辑学术汇报。主要设计体系为 **Modern Scientific Editorial**，默认中文、约17分钟、约14页、16:9；按论文内容组织，不套固定目录。
 
 **v0.1.0** 是首个独立稳定发行版本，来自已完成双论文验收的内部V2.2基线，版本号表示首次独立安装包，不代表核心功能降级。实际验证范围、失败修复和未测试项目以有日期的[发行验证报告](release-validation-report.md)及Release验收记录为准；内部两篇验收不能替代新环境测试。
 
-官方仓库：[hee902/academic-paper-to-ppt](https://github.com/hee902/academic-paper-to-ppt)。固定版本从[v0.1.0 Release](https://github.com/hee902/academic-paper-to-ppt/releases/tag/v0.1.0)下载；正式发布的公开附件无需GitHub登录。请同时下载Skill ZIP和SHA256SUMS.txt，并核对SHA-256；GitHub自动生成的Source code ZIP与发行附件不是同一文件。
+官方仓库：[hee902/academic-paper-to-ppt](https://github.com/hee902/academic-paper-to-ppt)。固定版本从[v0.1.1 Release](https://github.com/hee902/academic-paper-to-ppt/releases/tag/v0.1.1)下载；正式发布的公开附件无需GitHub登录。请同时下载Skill ZIP和SHA256SUMS.txt，并核对SHA-256；GitHub自动生成的Source code ZIP与发行附件不是同一文件。
 
 ## 能做什么
 
@@ -24,7 +26,7 @@ Python/Node/Codex/Office由用户预先准备，本包不下载安装这些系�
 
 ## 安装
 
-完整步骤与授权边界见[INSTALLATION.md](INSTALLATION.md)。从正式Release下载`academic-paper-to-ppt-skill-v0.1.0.zip`和`SHA256SUMS.txt`，核对SHA-256后解压。发行ZIP内的顶层`academic-paper-to-ppt`目录包含完整Skill；维护中的main不代替固定版本。
+完整步骤与授权边界见[INSTALLATION.md](INSTALLATION.md)。从正式Release下载`academic-paper-to-ppt-skill-v0.1.1.zip`和`SHA256SUMS.txt`，核对SHA-256后解压。发行ZIP内的顶层`academic-paper-to-ppt`目录包含完整Skill；维护中的main不代替固定版本。
 
 在解压后包含`SKILL.md`的`academic-paper-to-ppt`目录运行（将项目路径换成自己的目录）：
 
@@ -40,7 +42,7 @@ py -3.12 "$paperSkill/scripts/setup.py" --install --allow-downloads
 
 手动方式：将完整`academic-paper-to-ppt`文件夹复制到工作项目`.agents/skills/`，保留SKILL.md、scripts、config、references、third_party及锁文件，再配置运行时。用户级安装须显式使用`--user`，它写入用户的`.agents/skills`；默认不进行用户级安装。[Codex官方说明](https://developers.openai.com/codex/skills/)介绍Skills发现和调用。
 
-也可让`$skill-installer`使用`--repo hee902/academic-paper-to-ppt --ref v0.1.0 --path . --name academic-paper-to-ppt --dest "<工作项目>/.agents/skills" --method download`，然后执行本包依赖检查。`--name`不可省略：根路径`.`不能自动推导合法Skill名。公开下载不要求创建Token；遇到网络或请求额度问题时优先改用正式Release ZIP。只有另行访问私有仓库或需要认证额度时才使用已有授权凭据，不把Token写入命令、README或Git remote。
+也可让`$skill-installer`使用`--repo hee902/academic-paper-to-ppt --ref v0.1.1 --path . --name academic-paper-to-ppt --dest "<工作项目>/.agents/skills" --method download`，然后执行本包依赖检查。`--name`不可省略：根路径`.`不能自动推导合法Skill名。公开下载不要求创建Token；遇到网络或请求额度问题时优先改用正式Release ZIP。只有另行访问私有仓库或需要认证额度时才使用已有授权凭据，不把Token写入命令、README或Git remote。
 
 ## 一条使用指令
 

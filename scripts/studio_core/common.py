@@ -9,8 +9,8 @@ import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = '2.2.0-generalized.1'
-PACKAGE_VERSION = '0.1.0'
+VERSION = '2.2.1-maintenance.1'
+PACKAGE_VERSION = '0.1.1'
 RUNTIME = Path(os.environ.get('ACADEMIC_PPT_RUNTIME', str(ROOT/'.runtime'))).expanduser().resolve()
 WORKSPACE = Path(os.environ.get('ACADEMIC_PPT_WORKSPACE', str(Path.cwd()))).expanduser().resolve()
 

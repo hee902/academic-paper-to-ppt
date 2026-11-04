@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — stable maintenance release
+
+- Extract only bounded B comparison-identity checks and per-quantity source review.
+- Keep common-axis eligibility under substantive review; the separately investigated guard is not shipped after the related actual native-chart visual review was held. No new layouts or automatic comparability certificate.
+- Keep UTF-8 diagnostics valid under legacy Windows pipes; explicitly report missing runtime without installation.
+- Retain the v0.1.0 engine/layouts/export/scientific-review boundaries. No v0.2 architecture merge or automatic Chinese reflow.
+- Original tests and patch-specific tests run independently in the maintenance workspace; historical v0.1.0 evidence remains below.
+
 ## 0.1.0 — first stable portable release
 
 - Prepare public Release documentation under the owner's 2026-10-27 v0.1.0 authorization. Keep actual platform/scientific limits, pinned dependencies and the frozen internal V2.2 baseline unchanged. Public download/install tests are recorded separately after they actually run.

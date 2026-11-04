@@ -80,6 +80,8 @@ def validate_science(job, research_required=True):
             require(verified.get('originalVisualChecked') is True,'VISUAL_EVIDENCE_REQUIRED',f'{key}: original figure/table/formula must be checked visually.')
             if item['kind'] in ('table','formula'):
                 require(verified.get('fidelity')=='verified','FIDELITY_BLOCK',f'{key}: distorted/uncertain table or formula cannot proceed.')
+    from .comparison_guard import check_comparisons
+    comparison_records=check_comparisons(analysis,review)
     for key,item in claims.items():
         require(item.get('type') in ('observation','interpretation','hypothesis'),'CLAIM_TYPE',f'{key}: distinguish observation/interpretation/hypothesis.')
         refs = item.get('evidenceIds',[])
@@ -109,6 +111,7 @@ def validate_science(job, research_required=True):
         'analysisSha256':sha(job/'B/analysis.json'),'reviewSha256':sha(job/'B/review.json'),
         'reviewer':review['reviewer'],'pagesReviewed':paper['pageCount'],'evidenceCount':len(evidence),
         'claimCount':len(claims),'limits':'Review records are not independent proof of scientific truth. Exact source quotes, numbers and hashes were checked; semantic entailment remains the recorded reviewer assessment.'}
+    if comparison_records:report['quantityComparisons']=comparison_records
     from .statistics_review import statistic_definitions
     definitions=statistic_definitions(job,analysis,review)
     if definitions:report['verifiedStatisticDefinitions']=list(definitions)

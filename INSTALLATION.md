@@ -1,5 +1,7 @@
 # 独立安装与依赖
 
+> v0.1.1 的 CLI 诊断按 UTF-8 解码。找不到运行时时，返回退出码 2、`RUNTIME_MISSING` 和解析后的路径。请在新项目试装维护版并保留已有运行。
+
 ## 已验证平台与前提
 
 本发行版安装器只接受Windows x64、Python3.12、Node24。最终渲染需已安装并可在当前桌面会话启动的Microsoft PowerPoint16.0。Codex需支持本地Agent Skills。首次安装需要官方软件源网络连接与目标目录写权限；无需管理员权限或模型API密钥。
@@ -26,17 +28,17 @@ py -3.12 "$paperSkill/scripts/studio.py" doctor
 
 无全局npm时安装器从官方registry取得固定npm12.2.1并验证SHA-512，仍只放在本地runtime。可显式`--npm-cli <已审查的npm-cli.js>`。`--resolve`仅供维护者更新候选锁，本版用户应使用随包完整锁；不静默更新上游版本。
 
-官方仓库：[hee902/academic-paper-to-ppt](https://github.com/hee902/academic-paper-to-ppt)。公开版本从[v0.1.0 Release](https://github.com/hee902/academic-paper-to-ppt/releases/tag/v0.1.0)取得；公开下载无需GitHub登录。向Codex内置`$skill-installer`提供下列明确参数（只替换工作项目路径）：
+官方仓库：[hee902/academic-paper-to-ppt](https://github.com/hee902/academic-paper-to-ppt)。公开版本从[v0.1.1 Release](https://github.com/hee902/academic-paper-to-ppt/releases/tag/v0.1.1)取得；公开下载无需GitHub登录。向Codex内置`$skill-installer`提供下列明确参数（只替换工作项目路径）：
 
 ```text
---repo hee902/academic-paper-to-ppt --ref v0.1.0 --path . --name academic-paper-to-ppt --dest "<工作项目>/.agents/skills" --method download
+--repo hee902/academic-paper-to-ppt --ref v0.1.1 --path . --name academic-paper-to-ppt --dest "<工作项目>/.agents/skills" --method download
 ```
 
 根目录就是Skill，不是另一个skills子目录。`--name`不能省略，否则`.`会被当作名称而拒绝；`--dest`明确采用项目安装，避免官方安装器默认写入用户级目录。安装后仍需运行本包setup依赖检查。
 
 公开下载不要求Token。网络或额度阻断时，可在浏览器下载正式Release ZIP并运行本地安装器。只有另行访问私有仓库或使用认证额度时，官方下载助手才使用已有授权的`GITHUB_TOKEN`或`GH_TOKEN`配置，Git模式可使用已有Git凭据。浏览器登录与命令行认证相互独立；不要把凭据写入命令示例、源文件、日志或remote URL。
 
-官方安装器的根路径/命名/复制逻辑已经过本地离线适配测试。公开仓库、真实标签、附件匿名下载及全新项目的实际结果分别以有日期的Release验收记录为准；离线测试不等于在线安装，旧运行不等于新环境端到端验证。安装时固定v0.1.0，不用可变化的main替代版本验收。
+官方安装器的根路径/命名/复制逻辑已经过本地离线适配测试。公开仓库、真实标签、附件匿名下载及全新项目的实际结果分别以有日期的Release验收记录为准；离线测试不等于在线安装，旧运行不等于新环境端到端验证。安装时固定v0.1.1，不用可变化的main替代版本验收。
 
 ## 数据、缓存与输出
 

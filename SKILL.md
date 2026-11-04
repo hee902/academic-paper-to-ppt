@@ -2,8 +2,8 @@
 name: academic-paper-to-ppt
 description: 将完整学术论文PDF转为可追溯证据、自然讲稿、Modern Scientific Editorial版式和可编辑PPTX，使用Windows PowerPoint实际导出并逐页核验。用于论文精读、组会、会议报告、中文或英文research presentation。需要本地Python、Node和桌面PowerPoint；不能保证任意研究类型或无需科学审阅的无人值守生产。
 metadata:
-  version: "0.1.0"
-  engine: "2.2.0-generalized.1"
+  version: "0.1.1"
+  engine: "2.2.1-maintenance.1"
   compatibility: "Validated Windows x64 local workflow; PowerPoint required for final rendering."
 ---
 
@@ -15,7 +15,7 @@ metadata:
 
 ## 环境与执行原则
 
-1. 检查`python <SKILL_ROOT>/scripts/setup.py --check`。当前候选只验证Windows 11 x64、Python3.12、Node24和桌面PowerPoint16.0；其他平台不宣称通过。
+1. 检查`python <SKILL_ROOT>/scripts/setup.py --check`。本版已验证Windows 11 x64、Python3.12、Node24和桌面PowerPoint16.0；其他平台不宣称通过。
 2. 尚无本地运行时：说明安装会下载软件依赖及Chromium，并在用户授权后执行`python <SKILL_ROOT>/scripts/setup.py --install --allow-downloads`。只写包内`.runtime`或显式`ACADEMIC_PPT_RUNTIME`，不全局pip/npm安装、不改PATH、安全设置或PowerShell策略。用户本轮已授权的本地依赖配置可继续，不重复询问。
 3. `python <SKILL_ROOT>/scripts/studio.py doctor`由启动器自动调用隔离venv；缺PowerPoint会给出准确提示。可以生成PPTX不代表PDF/PNG最终验收通过。
 4. 脚本不调用模型API代写内容；Codex在当前调用会话内执行全文理解、叙事、讲稿及实际图片审阅。`awaiting-codex`不是交回用户写JSON，也不是全链路成功。不得用pending模板代替审批。
@@ -113,3 +113,7 @@ python <SKILL_ROOT>/scripts/studio.py status <RUN>
 只有全部门禁通过才建立deliverables：PPTX、实际PDF/逐页PNG、讲稿、证据/视觉报告、规格、原图和审计。完成后不可原地修改；修订用新run或branch，不能沿用旧图批准新输出。公开分享前另审查论文/图件许可及隐私。
 
 退出码0表示本命令完成；2表示阻断；3表示需Codex继续语义/视觉工作。故障日志保留，不以解析成功、文件存在或自动测试通过冒充正式成稿。交付须明确部分验证、尚未验证、现场试讲/投影与跨机字体限制。
+
+## 维护版本边界
+
+v0.1.1仅加入B中已显式标注的组内检验/评分程序比较防护，以及UTF-8运行时诊断。遇到这些数量或共轴比较时读取[维护防护与限制](references/maintenance-guards.md)；实验性共轴守卫未进入默认发行路径。本版不包含v0.2的论证图、视觉语义路由、全局双候选或自动中文分行；原有科学和实际PowerPoint实图审阅继续执行。

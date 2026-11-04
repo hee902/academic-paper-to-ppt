@@ -31,6 +31,11 @@ def review_template(job,kind):
             'pages':[{'page':p['page'],'imageSha256':p['imageSha256'],'status':'pending','notes':''} for p in paper['pages']],
             'evidence':[{'id':e['id'],'status':'pending','rationale':''} for e in analysis['evidence']],
             'claims':[{'id':c['id'],'status':'pending','rationale':''} for c in analysis['claims']], 'researchDesignReviewed':False}
+        from .comparison_guard import pending_comparisons
+        evidence={e['id']:e for e in analysis['evidence']}
+        for claim,item in zip(analysis['claims'],value['claims']):
+            checks=pending_comparisons(claim,evidence)
+            if checks:item['quantityComparisons']=checks
         target=job/'B/review.template.json'
     else:
         plan=read(job/'C/plan.json')
