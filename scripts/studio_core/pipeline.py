@@ -62,6 +62,12 @@ def review_template(job,kind):
 def execute(job,action,args=None):
     stage,function=STAGES[action]
     try:
+        prepared = None
+        if action == 'design':
+            # Direct D entry and resumed runs both admit a fresh, checked C plan.
+            stage = 'C'
+            prepared = validate_plan(job,with_design=True)
+            stage = 'D'
         preservation = None
         completeness = None
         if action in ('check-plan', 'design', 'build', 'qa', 'finalize'):
@@ -82,7 +88,12 @@ def execute(job,action,args=None):
             preservation.design_carriers(job)
         if preservation and action == 'finalize':
             preservation.review_render(job)
-        result=function(job,parser=args.parser) if action=='prepare' else function(job)
+        if action == 'prepare':
+            result = function(job,parser=args.parser)
+        elif action == 'design':
+            result = function(job,prepared=prepared)
+        else:
+            result = function(job)
         if completeness and action == 'check-plan':
             completeness.review_stage(job, 'C')
         if completeness and action == 'design':

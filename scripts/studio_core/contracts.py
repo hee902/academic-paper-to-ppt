@@ -173,46 +173,86 @@ def validate_science(job, research_required=True):
     (job/'B/evidence-report.md').write_text('\n'.join(lines),encoding='utf-8')
     return analysis
 
-def validate_plan(job, analysis=None):
+def plan_object_fields(record, fields, path, *, nullable=()):
+    for key in fields:
+        require(key not in record or isinstance(record[key],dict) or (key in nullable and record[key] is None),
+                'PLAN_FIELD',f'{path}.{key}: expected an object.')
+
+
+def validate_plan(job, analysis=None, *, with_design=False):
+    """Check the authored plan, including the recipe inputs consumed by D."""
     state,paper = paper_state(job)
     analysis = analysis or validate_science(job)
     plan = read(job/'C/plan.json')
+    require(isinstance(plan,dict),'PLAN_FIELD','C/plan.json: expected an object.')
+    require(isinstance(plan.get('title'),str) and plan['title'].strip(),
+            'PLAN_FIELD','C/plan.json.title: supply the non-empty presentation title.')
+    plan_object_fields(plan, ('narrative','deliveryTiming'), 'C/plan.json')
+    reading=plan.get('deliveryTiming',{}).get('readingAndTransitionSeconds',0)
+    require(type(reading) is int and reading>=0,'TIMING',
+            'C/plan.json.deliveryTiming.readingAndTransitionSeconds: expected nonnegative integer seconds.')
     review = read(job/'C/review.json')
     settings = state['settings']
     from .expert_science import active as expert_active
     expert = expert_active(state)
     require(plan.get('analysisSha256')==sha(job/'B/analysis.json'),'STALE_PLAN','Plan must reference current analysis.')
     require(review.get('planSha256')==sha(job/'C/plan.json') and review.get('reviewer'),'STALE_NARRATIVE_REVIEW','Plan review is absent or stale.')
-    slides = plan.get('slides',[])
-    indexed(slides,'slides')
+    slides = plan.get('slides')
+    require(isinstance(slides,list) and slides and all(isinstance(s,dict) and isinstance(s.get('id'),str) for s in slides),
+            'PLAN_FIELD','C/plan.json.slides: expected a non-empty array of objects with string IDs.')
+    indexed(slides,'C/plan.json.slides')
     require(len(slides)==settings['slideCount'],'SLIDE_COUNT','Plan slide count differs from the run settings.')
     require(plan.get('language')==settings['language'],'LANGUAGE','Plan language differs from settings.')
     supported = indexed(review.get('slides'),'slide review')
     claims = {x['id']:x for x in analysis['claims']}
     evidence = {x['id']:x for x in analysis['evidence']}
+    editorial = plan.get('designSystem')=='modern-scientific-editorial'
+    for s in slides:
+        path=f'C/plan.json.slides[{s["id"]}]'
+        require(isinstance(s.get('layout'),str) and s['layout'].strip(),
+                'PLAN_FIELD',f'{path}.layout: supply a registered layout or auto.')
+        plan_object_fields(s, ('visual','chart','story'), path, nullable=('chart',))
+        visual=s.get('visual',{})
+        metadata=('intervalSummary','statisticalInterval','reportedRange','reportedStatistic',
+                  'sharedProjection','figureLegibility','designDecision')
+        plan_object_fields(visual, ('text',*metadata), path+'.visual', nullable=metadata)
+        if s['layout']=='auto':
+            require('task' not in visual or isinstance(visual['task'],str) and visual['task'].strip(),
+                    'PLAN_FIELD',f'{path}.visual.task: expected a non-empty layout task.')
+        for field in ('formulaId','doiEvidence'):
+            require(visual.get(field) is None or isinstance(visual[field],str) and visual[field].strip(),
+                    'PLAN_FIELD',f'{path}.visual.{field}: expected a non-empty registry ID.')
+        require(s.get('assetId') is None or isinstance(s['assetId'],str) and s['assetId'].strip(),
+                'PLAN_FIELD',path+'.assetId: expected a non-empty source asset ID.')
+        require(isinstance(s.get('claimIds'),list) and s['claimIds']
+                and all(isinstance(cid,str) and cid in claims for cid in s['claimIds']),
+                'SLIDE_CLAIMS',f'{path}.claimIds: cite supported claims.')
     from .statistics_review import statistic_definitions,validate_summary
     definitions=statistic_definitions(job,analysis,read(job/'B/review.json'))
     layouts = set()
     from .research import active,resolve_layout,validate_new_plan
     if active(state):validate_new_plan(job,analysis,plan)
-    for slide in slides:
-        if slide.get('layout')=='auto':slide={**slide,'layout':resolve_layout(slide)}
+    from .editorial import ALL_LAYOUTS, validate_visual
+    allowed_layouts=ALL_LAYOUTS if editorial else ('cover','statement','finding','chart','method','references')
+    resolved = [{**slide,'layout':resolve_layout(slide)} for slide in slides]
+    for slide in resolved:
         key=slide['id']
-        legacy=('cover','statement','finding','chart','method','references')
-        from .editorial import EDITORIAL_LAYOUTS, validate_visual
-        require(slide.get('layout') in legacy or (plan.get('designSystem')=='modern-scientific-editorial' and slide.get('layout') in EDITORIAL_LAYOUTS), 'LAYOUT',f'{key}: use registered academic layouts.')
+        require(slide.get('layout') in allowed_layouts,
+                'LAYOUT',f'{key}: use a layout supported by the selected compiler.')
         layouts.add(slide['layout'])
-        require(slide.get('title') and slide.get('notes') and isinstance(slide['notes'],str),'SPEAKER_NOTES',f'{key}: meaningful title and speaker notes are required.')
+        for field in ('title','notes'):
+            require(isinstance(slide.get(field),str) and slide[field].strip(),'SPEAKER_NOTES',
+                    f'C/plan.json.slides[{key}].{field}: expected a non-empty string.')
         require(supported.get(key,{}).get('status')=='supported' and supported[key].get('notesChecked') is True and supported[key].get('rationale'),
                 'NARRATIVE_UNVERIFIED',f'{key}: check title, visible content and notes against the scientific evidence.')
-        refs=slide.get('claimIds',[])
-        require(refs and all(x in claims for x in refs),'SLIDE_CLAIMS',f'{key}: cite supported claims.')
+        refs=slide['claimIds']
         require(type(slide.get('seconds')) is int and slide['seconds']>0,'TIMING',f'{key}: positive integer seconds required.')
         body=slide.get('body',[])
         require(isinstance(body,list) and len(body)<=4 and all(isinstance(x,str) for x in body),'DENSITY',f'{key}: maximum four concise body statements.')
-        visualtext=validate_visual(slide,claims) if plan.get('designSystem')=='modern-scientific-editorial' else []
+        visualtext=validate_visual(slide,claims) if editorial else []
         validate_summary(slide,claims,definitions)
         cover_question = slide.get('story',{}).get('question','') if expert and slide['layout']=='cover' else ''
+        require(isinstance(cover_question,str),'PLAN_FIELD',f'C/plan.json.slides[{key}].story.question: expected a string.')
         alltext=' '.join([slide['title'],slide['notes'],*body,*visualtext,cover_question])
         allowed=set().union(*(numbers(q['value']) for cid in refs for q in claims[cid].get('quantities',[])))
         require(numbers(alltext)<=allowed,'UNSUPPORTED_SLIDE_NUMBER',f'{key}: a displayed or spoken number is not indexed in its cited claims.')
@@ -223,11 +263,15 @@ def validate_plan(job, analysis=None):
             chart=slide['chart']
             require(chart.get('type','bar')=='bar' and not chart.get('errorBars') and chart.get('uncertainty','not-reported')=='not-reported',
                 'CHART_UNSUPPORTED','Reported uncertainty/complex charts must retain a reviewed original figure; do not silently discard error bars.')
-            require(chart.get('unit') and len(chart.get('labels',[]))==len(chart.get('values',[])) and 1<=len(chart.get('values',[]))<=8,'CHART_DATA',f'{key}: invalid chart data.')
+            require(isinstance(chart.get('unit'),str) and chart['unit'].strip()
+                    and isinstance(chart.get('labels'),list) and all(isinstance(label,str) for label in chart['labels'])
+                    and isinstance(chart.get('values'),list) and 1<=len(chart['values'])==len(chart['labels'])<=8,
+                    'CHART_DATA',f'{key}: chart needs a unit, string labels and matching values.')
             require(all(isinstance(x,(float,int)) and not isinstance(x,bool) for x in chart['values']),'CHART_DATA',f'{key}: chart values must be numeric.')
             pairs={(str(Decimal(str(q['value'])).normalize()),q['unit']) for c in refs for q in claims[c].get('quantities',[]) if numbers(q['value'])}
             require(all((str(Decimal(str(v)).normalize()),chart['unit']) in pairs for v in chart['values']), 'CHART_FIDELITY',f'{key}: chart values or units differ from indexed evidence.')
-        if slide['layout']=='chart': require(slide.get('chart'),'CHART_DATA',f'{key}: chart layout needs chart data.')
+        if slide['layout'] in ('chart','interval','triangulation','data-bars'):
+            require(slide.get('chart'),'CHART_DATA',f'{key}: {slide["layout"]} layout needs chart data.')
         if slide['layout']=='finding': require(slide.get('assetId'),'FIGURE_REQUIRED',f'{key}: finding layout needs an original source crop.')
     total=sum(x['seconds'] for x in slides)
     maximum=settings['durationMinutes']*60
@@ -237,8 +281,8 @@ def validate_plan(job, analysis=None):
         require(len(layouts)>=4,'REPEATED_LAYOUT','Use at least four meaningful layout families.')
         require(slides[-1].get('role')=='conclusion','CONCLUSION_LAST','The last slide must preserve the take-home conclusions.')
         if not expert:
-            for a,b,c in zip(slides,slides[1:],slides[2:]):
-                require(not resolve_layout(a)==resolve_layout(b)==resolve_layout(c),'REPEATED_LAYOUT','Avoid three identical consecutive layouts.')
+            for a,b,c in zip(resolved,resolved[1:],resolved[2:]):
+                require(not a['layout']==b['layout']==c['layout'],'REPEATED_LAYOUT','Avoid three identical consecutive layouts.')
     narrative_report={'status':'passed-contract-and-recorded-review','seconds':total,
         'allocatedSeconds':maximum,'bufferSeconds':maximum-total,'slides':len(slides),
         'planSha256':sha(job/'C/plan.json'),'reviewSha256':sha(job/'C/review.json'),
@@ -246,6 +290,9 @@ def validate_plan(job, analysis=None):
     if expert:
         from .expert_story import story_report
         narrative_report['expert'] = story_report(job,settings,analysis,plan,supported)
+    resolved_plan={**plan,'slides':resolved}
+    from .design import compose_design_spec
+    spec=compose_design_spec(job,analysis,resolved_plan,settings)
     write(job/'C/narrative-report.json',narrative_report)
     (job/'C/speaker-notes.md').write_text('\n\n'.join(f'## {i}. {s["title"]} ({s["seconds"]}s)\n\n{s["notes"]}' for i,s in enumerate(slides,1)),encoding='utf-8')
-    return {**plan,'slides':[{**s,'layout':resolve_layout(s)} for s in slides]}
+    return spec if with_design else resolved_plan

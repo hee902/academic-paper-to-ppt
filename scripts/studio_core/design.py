@@ -5,16 +5,22 @@ import shutil
 import json
 import sys
 from .common import ROOT, command, read, require, sha, write
-from .contracts import validate_plan, validate_science
+from .contracts import validate_plan
 
-def compile_design(job):
-    analysis = validate_science(job)
-    plan = validate_plan(job,analysis)
+def compile_design(job, *, prepared=None):
+    spec = validate_plan(job,with_design=True) if prepared is None else prepared
     settings = read(job/'run.json')['settings']
+    if spec.get('designSystem')=='modern-scientific-editorial':
+        from .editorial import render_design
+        return render_design(job,spec,settings)
+    return render_basic_design(job,spec,settings)
+
+def compose_design_spec(job,analysis,plan,settings):
+    """Build the actual renderer input without running tools or writing D artifacts."""
     theme = read(ROOT/'config/academic-theme.json')
     if plan.get('designSystem')=='modern-scientific-editorial':
-        from .editorial import compile_editorial
-        return compile_editorial(job,analysis,plan,theme,settings)
+        from .editorial import compose_editorial_spec
+        return compose_editorial_spec(job,analysis,plan,theme,settings)
     font = settings['font'] if settings['language']=='zh-CN' else settings['englishFont']
     evidence = {e['id']:e for e in analysis['evidence']}
     claims = {c['id']:c for c in analysis['claims']}
@@ -50,10 +56,12 @@ def compile_design(job):
         text('page',f'{index} / {len(plan["slides"])}',[11.6,7.05,1.05,.3],'caption')
         slides.append({'id':slide['id'],'layout':layout,'title':slide['title'],'seconds':slide['seconds'],
             'notes':slide['notes'],'citations':citations,'objects':objects})
-    spec={'schemaVersion':'2.0','language':settings['language'],'font':font,'title':plan['title'],
+    return {'schemaVersion':'2.0','language':settings['language'],'font':font,'title':plan['title'],
         'engine':'pptxgenjs','designMethodology':'baoyu-design','theme':theme,'slides':slides,
         'planSha256':sha(job/'C/plan.json'),'analysisSha256':sha(job/'B/analysis.json'),
         'scientificReviewSha256':sha(job/'B/review.json'),'narrativeReviewSha256':sha(job/'C/review.json')}
+
+def render_basic_design(job,spec,settings):
     write(job/'D/deck-spec.json',spec)
     palette = command([sys.executable,ROOT/'third_party/scientific-visualization/scripts/palette_audit.py',
         '--palette','okabe_ito_on_white','--background','FFFFFF','--role','graphical'],job/'D/scientific-palette.log')

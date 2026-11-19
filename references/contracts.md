@@ -85,11 +85,13 @@ pages 必须覆盖每一页且不重复。每项证据和主张均需对应审�
 }
 ```
 
-slides 数量必须等于 run.settings.slideCount。layout 仅 cover/statement/method/chart/finding/references；不是任意 CSS 名。body 最多四条。finding 必须 assetId；chart 必须 chart 对象，当前支持：
+文档级 `title` 与页级 `title` 分别为非空字符串。文档标题进入 PPTX 元数据和 HTML 标题，不能由论文题名或第一页标题自动代填。slides 数量须等于 run.settings.slideCount。兼容路线接受 cover/statement/method/chart/finding/references；编辑路线使用注册版式或经当前研究契约解析的 `auto`，见 [研究路由](research-routing.md)。body 省略时为空数组，提供时最多四条字符串。finding 必须提供源绑定 assetId。使用原生图表的版式须提供经过科学检查的 chart 对象，当前支持：
 
 ```json
 {"type":"bar", "labels":["<真实组名>"], "values":[12.0], "unit":"<真实单位>", "uncertainty":"not-reported"}
 ```
+
+C 使用 D 的同一对象规格编译逻辑核对版式实际读取的字段。根据所选版式，这些字段可以包括必要可见文字、来源资产、公式、统计区间、图表及科学关系配置。结构错误在 C 阶段报告，修订后的计划经当前哈希重新校验。D 仍负责浏览器实测、对象级修复与记录。缺少字段时不能用空字串或未经审阅的科学内容替代。
 
 图值和单位必须出自本页 claim 的 quantities，标签/比较方向由叙事审阅核对。只允许单系列、最多八个类别的简单柱图；存在误差线、置信区间、多系列或不支持的类型时，使用核验原图的 finding，不得省略误差。不要用柱图替代论文中本来不适合柱图的数据。
 
@@ -127,7 +129,7 @@ C在`visual.reportedStatistic.definitionId`引用已核验定义；`visual.text.
 | 来源 | SOURCE_CHANGED / STALE_PARSE / SOURCE_IMAGE_CHANGED | 新运行或重新解析并完整重审，不能只改哈希 |
 | B | QUOTE_MISMATCH / QUANTITY_MISMATCH / FIDELITY_BLOCK / UNSUPPORTED_CLAIM | 回原文/原图修复证据或删去不成立的主张 |
 | 审阅 | STALE_SCIENTIFIC_REVIEW / STALE_NARRATIVE_REVIEW / PAGE_NOT_REVIEWED | 对当前内容真实重审 |
-| C | UNSUPPORTED_SLIDE_NUMBER / CHART_UNSUPPORTED / TIMING / REPEATED_LAYOUT | 修正叙事、使用原图或重新分配时间 |
+| C | PLAN_FIELD / VISUAL_CONTENT / UNSUPPORTED_SLIDE_NUMBER / CHART_UNSUPPORTED / TIMING / REPEATED_LAYOUT | 修正报告中标记的计划字段、叙事、原图或时间 |
 | D/E | LAYOUT_BLOCKED / STALE_DESIGN / PPTX_CHART_FIDELITY / PPTX_IMAGE_FIDELITY | 修订布局/构建实现，不能降低科学标准 |
 | F | COMMAND_FAILED / PDF_EXPORT / RENDER_MISSING / VISUAL_BLOCK | 查真实导出日志、修复后重新导出并逐页查看 |
 | 完成 | IMMUTABLE_RUN / DELIVERY_CHANGED | 保留旧快照，创建新运行 |

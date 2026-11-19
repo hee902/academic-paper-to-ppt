@@ -9,7 +9,8 @@ def interval_data(slide,claims):
     if not b:return None
     require(b.get('claimId') in slide['claimIds'],'INTERVAL_SOURCE','Cite the reported interval claim.')
     qs=claims[b['claimId']].get('quantities',[]);roles=b.get('quantityRoles',{})
-    require(set(roles) in ({'point','lower','upper','level'},{'point','lower','upper','level','se'}),'INTERVAL_ROLE','Map point, reported endpoints, level and optional SE.')
+    require(isinstance(roles,dict) and set(roles) in ({'point','lower','upper','level'},{'point','lower','upper','level','se'}),
+            'INTERVAL_ROLE','Map point, reported endpoints, level and optional SE.')
     require(all(type(i)is int and 0<=i<len(qs) for i in roles.values()) and len(set(roles.values()))==len(roles),'INTERVAL_SOURCE','Invalid interval quantity mapping.')
     require(all(qs[i].get('role')==r for r,i in roles.items()),'INTERVAL_ROLE','Quantity semantic roles differ.')
     unit=b.get('unit')
@@ -18,7 +19,7 @@ def interval_data(slide,claims):
     require(all(math.isfinite(x) for x in v.values()) and v['lower']<=v['point']<=v['upper'] and 0<v['level']<100 and v.get('se',0)>=0,'INTERVAL_VALUES','Invalid source interval.')
     require(b.get('kind') in ('confidence','credible','prediction') and b.get('axisRationale'),'INTERVAL_KIND','Declare reported interval nature and explain the axis; a reported range is not a CI.')
     axis=b.get('axis',[]);scale=b.get('scale','linear')
-    require(len(axis)==2 and all(type(x) in (int,float) and math.isfinite(x) for x in axis) and axis[0]<axis[1] and axis[0]<=v['lower']<=v['upper']<=axis[1],'INTERVAL_AXIS','Explicit axis must include every endpoint.')
+    require(isinstance(axis,list) and len(axis)==2 and all(type(x) in (int,float) and math.isfinite(x) for x in axis) and axis[0]<axis[1] and axis[0]<=v['lower']<=v['upper']<=axis[1],'INTERVAL_AXIS','Explicit axis must include every endpoint.')
     require(scale in ('linear','log') and (scale!='log' or axis[0]>0),'INTERVAL_AXIS','Invalid logarithmic/linear axis.')
     ref=b.get('reference')
     require(ref is None or (type(ref) in (int,float) and math.isfinite(ref) and axis[0]<=ref<=axis[1]),
@@ -50,13 +51,17 @@ def validate_generic(s,claims):
     if kind=='figure-commentary':require(s.get('assetId'),'FIGURE_REQUIRED','Commentary supplements a source-bound original; it is not a substitute graph.')
     if kind=='scenario-matrix':
         relations=s.get('visual',{}).get('relations',[])
-        require(len(relations)==2 and {(r.get('from'),r.get('to')) for r in relations}=={('cell00','cell01'),('cell00','cell10')}
+        require(isinstance(relations,list) and len(relations)==2
+            and all(isinstance(r,dict) and isinstance(r.get('from'),str) and isinstance(r.get('to'),str) for r in relations)
+            and {(r['from'],r['to']) for r in relations}=={('cell00','cell01'),('cell00','cell10')}
             and all(r.get('sourceClaimId') in s['claimIds'] for r in relations),'SCENARIO_RELATIONS','Explicitly cite both single-driver contrasts against the baseline; a grid is not proof of causality.')
         projection=s.get('visual',{}).get('sharedProjection')
         if projection is not None:
             require(isinstance(f.get('projectionLabel'),str) and f['projectionLabel'].strip(),'VISUAL_CONTENT','Label the scientific meaning of shared model projection.')
-            require(projection.get('from') in ('source-model','fitted-species-model') and set(projection.get('to',[]))=={'cell00','cell01','cell10','cell11'}
-                and len(projection['to'])==4 and projection.get('sourceClaimId') in s['claimIds'],
+            targets=projection.get('to')
+            require(projection.get('from') in ('source-model','fitted-species-model') and isinstance(targets,list)
+                and len(targets)==4 and all(isinstance(target,str) for target in targets)
+                and set(targets)=={'cell00','cell01','cell10','cell11'} and projection.get('sourceClaimId') in s['claimIds'],
                 'SHARED_PROJECTION','A shared source model must explicitly project to all four condition cells.')
 
 def compose(s,claims,p,muted,T,L,R,D,image,fact,objects,formula=None):

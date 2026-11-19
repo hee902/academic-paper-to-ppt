@@ -146,7 +146,9 @@ class ClaimCompletenessTest(unittest.TestCase):
             if with_preservation:
                 state['experimentalEvidencePreservation'] = 'scientific-evidence-preservation-v1'
             write(self.job/'run.json',state)
-            with self.subTest(with_preservation=with_preservation), patch.dict(pipeline.STAGES,{'design':('D',self.fail)}):
+            with (self.subTest(with_preservation=with_preservation),
+                  patch.object(pipeline,'validate_plan',return_value=self.spec),
+                  patch.dict(pipeline.STAGES,{'design':('D',self.fail)})):
                 self.assert_blocked('COMPLETENESS_REPLAN',pipeline.execute,'design')
 
     def test_same_slide_required_for_context(self):

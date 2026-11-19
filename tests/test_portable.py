@@ -5,6 +5,7 @@ ROOT=Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT/'scripts'),str(P
 from studio_core.common import WORKSPACE,RUNTIME,Blocked,new_run,read,write,sha
 from studio_core.parsing import prepare,crop
 from studio_core.contracts import validate_science,validate_plan,numbers
+from studio_core.pipeline import execute,main
 from studio_core.research import resolve_layout,profiles
 from studio_core.quality import current_design,finalize
 from studio_core.generic_layouts import interval_data
@@ -40,6 +41,99 @@ class PortableContracts(unittest.TestCase):
     def test_run_is_in_configured_workspace(self):self.assertTrue(self.base.is_relative_to(WORKSPACE));self.assertNotEqual(self.base.parent,ROOT/'work')
     def test_valid_scientific_record(self):self.assertEqual(validate_science(self.job)['researchDesign']['primaryType'],'theoretical-methodological')
     def test_valid_narrative(self):self.assertEqual(len(validate_plan(self.job)['slides']),3)
+    def test_document_title_errors_stop_in_c_before_design(self):
+        bad_values=(None,42,[], '', ' \u3000\n')
+        for missing,value in [(True,None),*((False,value) for value in bad_values)]:
+            with self.subTest(missing=missing,value=value):
+                def change(plan):
+                    if missing:
+                        plan.pop('title',None)
+                    else:
+                        plan['title']=value
+                self.alter_plan(change)
+                self.block('PLAN_FIELD',lambda:execute(self.job,'check-plan'))
+                self.assertIn('C/plan.json.title',read(self.job/'run.json')['stages']['C']['detail']['message'])
+                self.assertFalse((self.job/'D/deck-spec.json').exists())
+
+    def test_public_resume_stops_invalid_plan_before_d(self):
+        self.alter_plan(lambda p:p.pop('title'))
+        self.assertEqual(main(['resume',str(self.job)]),2)
+        events=read(self.job/'run.json')['events']
+        self.assertEqual((events[-1]['stage'],events[-1]['detail']['code']),('C','PLAN_FIELD'))
+        self.assertNotIn('D',[event['stage'] for event in events])
+
+    def test_direct_d_rechecks_changed_plan_after_c_pass(self):
+        execute(self.job,'check-plan')
+        self.alter_plan(lambda p:p.pop('title'))
+        self.block('PLAN_FIELD',lambda:execute(self.job,'design'))
+        self.assertEqual(read(self.job/'run.json')['stages']['C']['status'],'blocked')
+        self.assertFalse((self.job/'D/deck-spec.json').exists())
+
+    def test_c_builds_exact_design_spec_for_valid_complex_plan(self):
+        plan=read(self.job/'C/plan.json')
+        spec=validate_plan(self.job,with_design=True)
+        self.assertEqual(spec['title'],plan['title'])
+        self.assertEqual([s['notes'] for s in spec['slides']],[s['notes'] for s in plan['slides']])
+        interval=spec['slides'][-1]['statisticalInterval']
+        self.assertEqual((interval['unit'],interval['scale'],interval['lower'],interval['upper']),('ratio','log',1.1,1.8))
+        self.assertTrue(any(obj['type']=='image' and obj['assetId']=='SyntheticInterval'
+                            for obj in spec['slides'][-1]['objects']))
+        self.assertFalse((self.job/'D/deck-spec.json').exists())
+
+    def test_fallback_missing_recipe_field_blocks_in_c_then_valid_replan_passes(self):
+        def select_fallback(plan):
+            slide=plan['slides'][0]
+            slide['title']='来源需要实际画面'
+            slide['visual'].update(task='original-figure',text={})
+            slide.update(claimIds=['CQ'],assetId='SyntheticInterval')
+            slide['visual']['sourceEvidenceIds']=['EF']
+        execute(self.job,'check-plan')
+        self.alter_plan(select_fallback)
+        self.block('VISUAL_CONTENT',lambda:execute(self.job,'check-plan'))
+        cause=read(self.job/'run.json')['stages']['C']['detail']['message']
+        self.assertIn('slides[flow].visual.text.figureGuide',cause)
+        self.alter_plan(lambda p:p['slides'][0]['visual']['text'].update(figureGuide='可见的来源提示'))
+        corrected=execute(self.job,'check-plan')
+        self.assertEqual(corrected['slides'][0]['layout'],'figure')
+
+    def test_invalid_nested_input_is_field_specific_in_c(self):
+        cases=[
+            ('PLAN_FIELD',lambda p:p['slides'][0].update(visual=[])),
+            ('PLAN_FIELD',lambda p:p['slides'][0].update(layout=[])),
+            ('PLAN_FIELD',lambda p:p['slides'][0]['visual'].update(task=[])),
+            ('PLAN_FIELD',lambda p:p.update(deliveryTiming=[])),
+            ('SLIDE_CLAIMS',lambda p:p['slides'][0].update(claimIds=[{}])),
+            ('INTERVAL_AXIS',lambda p:p['slides'][-1]['visual']['statisticalInterval'].update(axis=None)),
+            ('SOURCE_LOCATOR',lambda p:p['slides'][0]['visual'].update(sourceEvidenceIds=[{}])),
+            ('DESIGN_RELATION',lambda p:p['slides'][0]['visual'].update(designDecision={
+                'version':'scientific-relations-v1','relation':[]})),
+            ('CHART_DATA',lambda p:p['slides'][0].update(layout='interval')),
+        ]
+        original=read(self.job/'C/plan.json')
+        for code,change in cases:
+            with self.subTest(code=code):
+                self.alter_plan(lambda p:(p.clear(),p.update(copy.deepcopy(original)),change(p)))
+                self.block(code,lambda:execute(self.job,'check-plan'))
+                self.assertFalse((self.job/'D/deck-spec.json').exists())
+
+    def test_compatibility_recipe_accepts_short_text_and_optional_defaults(self):
+        state=read(self.job/'run.json')
+        state.pop('workflowContract')
+        state['version']='2.1.0'
+        write(self.job/'run.json',state)
+        def basic_plan(plan):
+            plan.pop('designSystem')
+            plan['title']='简报'
+            for slide,layout in zip(plan['slides'],('cover','statement','finding')):
+                slide['layout']=layout
+                slide.pop('visual')
+                slide.pop('body')
+            plan['slides'][0].update(assetId=None,chart=None)
+        self.alter_plan(basic_plan)
+        spec=validate_plan(self.job,with_design=True)
+        self.assertEqual(spec['title'],'简报')
+        self.assertEqual(spec['slides'][0]['objects'][1]['text'],'')
+        self.assertEqual([slide['layout'] for slide in spec['slides']],['cover','statement','finding'])
     def test_pdf_mutation_blocks(self):
         with (self.job/'input/paper.pdf').open('ab') as f:f.write(b'change')
         self.block('SOURCE_CHANGED',lambda:validate_science(self.job))

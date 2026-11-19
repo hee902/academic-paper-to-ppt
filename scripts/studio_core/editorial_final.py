@@ -11,9 +11,10 @@ def reported_range_values(slide,claims):
  if not block:return None
  cid=block.get('claimId');require(cid in slide['claimIds'],'REPORTED_RANGE_SOURCE','Economic range must cite its source claim.')
  claim=claims[cid];roles=block.get('quantityRoles',{});quantities=claim.get('quantities',[])
- require(set(roles)=={'point','reportedHalfWidth','lower','upper'} and len(set(roles.values()))==4,
+ require(isinstance(roles,dict) and set(roles)=={'point','reportedHalfWidth','lower','upper'},
   'REPORTED_RANGE_ROLE','Map each independent reported quantity.')
- require(all(type(i)is int and 0<=i<len(quantities) and quantities[i].get('role')==role for role,i in roles.items()),
+ require(all(type(i)is int and 0<=i<len(quantities) and quantities[i].get('role')==role for role,i in roles.items())
+  and len(set(roles.values()))==4,
   'REPORTED_RANGE_ROLE','Range quantity roles do not match the structured source.')
  require(block.get('kind')==claim.get('uncertaintyKind')=='reported-sensitivity-component-range' and
   block.get('confidenceLevel') is None and claim.get('confidenceLevel') is None,
@@ -29,7 +30,7 @@ def reported_range_values(slide,claims):
  return {**values,'axis':axis,'unit':block['unit']}
 
 def compose_final(s,claims,p,muted,T,L,R,D,image,fact,objects):
- kind=s['layout'];f=s['visual']['text']
+ kind=s['layout']
  if kind=='method-summary':
   for key,x,w in [('measure',.80,3.0),('model',4.62,3.9),('predict',9.24,3.28)]:
    fact(key,x,2.05,w,.55,26,bold=True,color=p['gold'] if key=='predict' else p['white'])
@@ -41,12 +42,12 @@ def compose_final(s,claims,p,muted,T,L,R,D,image,fact,objects):
   fact('weight',.82,5.88,11.60,.52,26,color=p['gold'])
   fact('warning',.82,6.67,11.60,.28,14,role='caption',color=p['light'])
  elif kind=='distribution':
-  image(s['assetId'],[2.12,1.79,9.70,4.73])
+  image(s.get('assetId'),[2.12,1.79,9.70,4.73])
   fact('leftLabel',.80,2.35,1.32,1.55,20,color=muted)
   fact('guide',.80,6.56,11.85,.29,14,role='caption',color=muted)
   # Interpretation stays in the speaker notes, leaving the original plot dominant.
  elif kind=='triangulation':
-  image(s['assetId'],[.59,1.90,7.65,4.82])
+  image(s.get('assetId'),[.59,1.90,7.65,4.82])
   fact('pathA',8.85,1.94,3.70,.40,22,bold=True)
   fact('formulaA',8.85,2.47,3.72,.50,22,fontFace='Arial')
   fact('pathB',8.85,3.25,3.70,.40,22,bold=True)
@@ -75,7 +76,7 @@ def compose_final(s,claims,p,muted,T,L,R,D,image,fact,objects):
   T('global-plus-minus',f'±{v["reportedHalfWidth"]:.1f}',.85,3.17,3.30,.70,38,bold=True,fontFace='Arial',color=p['green'])
   fact('unit',.85,4.06,3.60,.45,24)
   fact('headlineMeaning',.85,4.68,3.60,.32,18,role='secondary',color=muted)
-  image(s['assetId'],[4.75,1.75,7.85,3.41])
+  image(s.get('assetId'),[4.75,1.75,7.85,3.41])
   fact('figureGuide',4.75,5.18,7.85,.22,12,role='caption',color=muted)
   T('reported-range-heading','正文报告范围 / 万亿美元每年',.85,5.43,11.60,.30,20)
   x=lambda a:1.12+(a-v['axis'][0])/(v['axis'][1]-v['axis'][0])*10.95

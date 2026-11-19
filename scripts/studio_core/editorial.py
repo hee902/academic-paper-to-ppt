@@ -20,7 +20,8 @@ def interval_values(slide,claims):
     if not block:return None
     require(block.get('claimId') in slide['claimIds'],'INTERVAL_SOURCE','Interval needs a cited claim.')
     claim=claims[block['claimId']];roles=block.get('quantityRoles',{})
-    require(set(roles)=={'point','se','level','lower','upper'},'INTERVAL_SOURCE','Map every reported interval quantity explicitly.')
+    require(isinstance(roles,dict) and set(roles)=={'point','se','level','lower','upper'},
+            'INTERVAL_SOURCE','Map every reported interval quantity explicitly.')
     quantities=claim.get('quantities',[])
     require(all(type(i) is int and 0<=i<len(quantities) for i in roles.values()),'INTERVAL_SOURCE','Bad interval quantity index.')
     require(len(set(roles.values()))==5,'INTERVAL_SOURCE','Do not relabel one quantity as multiple interval parameters.')
@@ -28,7 +29,7 @@ def interval_values(slide,claims):
     values={k:float(quantities[i]['value']) for k,i in roles.items()}
     require(values['lower']<=values['point']<=values['upper'] and values['se']>=0 and 0<values['level']<100,'INTERVAL_VALUES','Invalid reported interval.')
     axis=block.get('axis',[min(0,math.floor(values['lower'])),max(0,math.ceil(values['upper']))])
-    require(len(axis)==2 and all(isinstance(v,(int,float)) for v in axis) and axis[0]<=min(0,values['lower']) and axis[1]>=max(0,values['upper']) and axis[1]>axis[0],
+    require(isinstance(axis,list) and len(axis)==2 and all(type(v) in (int,float) and math.isfinite(v) for v in axis) and axis[0]<=min(0,values['lower']) and axis[1]>=max(0,values['upper']) and axis[1]>axis[0],
         'INTERVAL_AXIS','Summary axis must include zero and every reported endpoint.')
     require(slide.get('assetId'),'INTERVAL_ORIGINAL','The interval summary supplements, and does not replace, a verified original figure.')
     return {**values,'axis':axis,'claimId':block['claimId'],'unit':block.get('unit','%')}
@@ -38,6 +39,12 @@ def validate_visual(slide,claims):
     require(slide['layout'] in ALL_LAYOUTS,'LAYOUT','Unsupported editorial layout.')
     text=visual.get('text',{})
     require(isinstance(text,dict) and all(isinstance(k,str) and isinstance(v,str) for k,v in text.items()),'VISUAL_TEXT','Editorial text must be a reviewed string registry.')
+    measurement=visual.get('figureLegibility')
+    if measurement is not None:
+        for key in ('referenceTextSizePt','referenceFigureWidthPt'):
+            value=measurement.get(key)
+            require(type(value) in (int,float) and math.isfinite(value) and value>0,
+                    'FIGURE_MEASUREMENT',f'{slide["id"]}.visual.figureLegibility.{key}: expected a positive number.')
     interval_values(slide,claims)
     from .editorial_final import reported_range_values
     reported_range_values(slide,claims)
@@ -57,9 +64,13 @@ def source_locators(slide,analysis):
     cited={eid for cid in slide.get('claimIds',[]) for eid in claims[cid]['evidenceIds']}
     selected=slide.get('visual',{}).get('sourceEvidenceIds')
     if selected is not None:
-        require(isinstance(selected,list) and selected and len(selected)==len(set(selected)) and all(e in cited for e in selected),
+        require(isinstance(selected,list) and selected and all(isinstance(e,str) and e in cited for e in selected)
+                and len(selected)==len(set(selected)),
             'SOURCE_LOCATOR','Visible source locators must reference unique evidence actually cited by this slide.')
-    else:selected=slide.get('story',{}).get('visibleEvidenceIds') or sorted(cited)
+    else:
+        selected=slide.get('story',{}).get('visibleEvidenceIds') or sorted(cited)
+        require(isinstance(selected,list) and all(isinstance(e,str) and e in cited for e in selected),
+                'SOURCE_LOCATOR','Story source locators must reference evidence actually cited by this slide.')
     figures=[];sections=[];other=[]
     for eid in selected:
         e=evidence[eid];location=e.get('location','')
@@ -80,26 +91,34 @@ def source_locators(slide,analysis):
             if match and match[1].title() not in sections:sections.append(match[1].title())
     return figures+other+sections
 
-def compile_editorial(job,analysis,plan,theme,settings):
+def editorial_palette(theme,settings):
     from .expert_story import policy as expert_policy
-    require(all(s['layout'] in ALL_LAYOUTS for s in plan['slides']),'LAYOUT','Choose an editorial recipe, not an arbitrary canvas.')
     p={'paper':'F5F3EC','white':'FFFFFF','ink':'173E37','muted':'52675F','green':'2C6B59','gold':'E6CA84','dark':'102F2A','light':'B9CEC4','rule':'CBD5CE'}
     p.update(theme.get('editorialColors',{}))
+    if settings.get('workflow')=='expert':p.update(expert_policy()['themes'][settings.get('theme','editorial')])
+    return p
+
+def compose_editorial_spec(job,analysis,plan,theme,settings):
+    p=editorial_palette(theme,settings)
     expert=settings.get('workflow')=='expert'
     profile=settings.get('theme','editorial')
-    if expert:p.update(expert_policy()['themes'][profile])
     font=settings.get('presentationFont') or (settings['font'] if settings['language']=='zh-CN' else settings['englishFont'])
     evidence={e['id']:e for e in analysis['evidence']};claims={c['id']:c for c in analysis['claims']}
     formulas={f['id']:f for f in analysis.get('formulaDefinitions',[])}
     assets=read(job/'A/assets.json') if (job/'A/assets.json').is_file() else {};slides=[]
     for index,s in enumerate(plan['slides'],1):
-        validate_visual(s,claims);f=dict(s.get('visual',{}).get('text',{}));objects=[];kind=s['layout']
-        visual=s.get('visual',{})
+        visual=s.get('visual',{});f=dict(visual.get('text',{}));objects=[];kind=s['layout']
+        path=f'C/plan.json.slides[{s["id"]}]'
+        def required_text(key):
+            value=f.get(key)
+            require(isinstance(value,str) and value.strip(),'VISUAL_CONTENT',
+                    f'{path}.visual.text.{key}: required by the {kind} layout.')
+            return value
         zh=settings['language']=='zh-CN'
         if expert and visual.get('task')=='calculation-steps':
             example=visual['calculationBasis']=='source-example'
             label=('原文示例' if example else '原文计算') if zh else ('Source example' if example else 'Reported calculation')
-            f['boundary']=label+'  ·  '+f['boundary']
+            f['boundary']=label+'  ·  '+required_text('boundary')
         if expert and kind=='statistical-interval':
             interval=visual['statisticalInterval']['kind']
             names={'confidence':('置信区间','CI'),'credible':('可信区间','credible interval'),'prediction':('预测区间','prediction interval')}
@@ -121,12 +140,16 @@ def compile_editorial(job,analysis,plan,theme,settings):
         def R(key,x,y,w,h,color):objects.append({'id':key,'type':'rect','x':x,'y':y,'w':w,'h':h,'color':color})
         def D(key,x,y,r,color):objects.append({'id':key,'type':'ellipse','x':x-r,'y':y-r,'w':2*r,'h':2*r,'color':color})
         def image(asset_id,frame,object_id='original-figure'):
-            a=assets[asset_id];path=job/a['path'];w,h=Image.open(path).size;x,y,fw,fh=frame;factor=min(fw/w,fh/h)
+            require(isinstance(asset_id,str) and asset_id in assets,'FIGURE_REQUIRED',
+                    f'{path}.assetId or source region: {kind} needs a registered source image.')
+            a=assets[asset_id];image_path=job/a['path']
+            with Image.open(image_path) as picture:w,h=picture.size
+            x,y,fw,fh=frame;factor=min(fw/w,fh/h)
             objects.append({'id':object_id,'type':'image','x':x+(fw-w*factor)/2,'y':y+(fh-h*factor)/2,'w':w*factor,'h':h*factor,
-                'path':str(path.resolve()),'assetId':asset_id,'sha256':a['sha256']})
+                'path':str(image_path.resolve()),'assetId':asset_id,'sha256':a['sha256']})
             if s.get('visual',{}).get('figureLegibility'):
                 objects[-1]['legibility']=s['visual']['figureLegibility']
-        def fact(key,x,y,w,h,size=22,**opts):T(key,f[key],x,y,w,h,size,**opts)
+        def fact(key,x,y,w,h,size=22,**opts):T(key,required_text(key),x,y,w,h,size,**opts)
         refs=sorted({e for cid in s['claimIds'] for e in claims[cid]['evidenceIds']})
         citations=' | '.join(f'{eid}: {source_locator(evidence[eid])} ({evidence[eid].get("location", "")})' for eid in refs)
         pages=','.join(map(str,sorted({evidence[e]['page'] for e in refs})))
@@ -139,7 +162,7 @@ def compile_editorial(job,analysis,plan,theme,settings):
             if f.get('authors'):fact('authors',.75,5.79,7.80,.71,18)
             R('question-field',9.22,1.58,3.46,4.56,p['ink'])
             T('question-label','研究问题' if zh else 'RESEARCH QUESTION',9.53,1.93,2.82,.39,14,'caption',color=p['light'],bold=True)
-            T('researchQuestion',f.get('researchQuestion',s['story']['question']),9.53,2.55,2.82,2.95,23,color=p['white'],bold=True)
+            T('researchQuestion',f.get('researchQuestion',s.get('story',{}).get('question')),9.53,2.55,2.82,2.95,23,color=p['white'],bold=True)
             T('sources',source_caption(s,analysis,pages,settings['language']),.68,7.10,11.58,.24,12,'caption',color=muted)
             objects[-1]['sourceLocators']=source_locators(s,analysis)
         elif kind=='cover':
@@ -153,7 +176,7 @@ def compile_editorial(job,analysis,plan,theme,settings):
             fact('researchQuestion',9.65,3.04,3.22,1.76,26,color=p['white'],bold=True)
             fact('authors',.70,5.76,8,.68,18,fontFace='Arial')
             fact('affiliations',.70,6.57,11.8,.3,14,role='caption',color=muted)
-            doi=evidence.get(s['visual'].get('doiEvidence','DOI'),{}).get('quote','').split('doi.org/')[-1]
+            doi=evidence.get(visual.get('doiEvidence','DOI'),{}).get('quote','').split('doi.org/')[-1]
             T('sources','doi:'+doi if doi else f'来源：论文 PDF p.{pages}',.68,7.10,11.58,.24,12,'caption',color=muted)
         elif kind=='background':
             fact('lead',.76,2.02,8.85,1.18,36,bold=True)
@@ -171,7 +194,7 @@ def compile_editorial(job,analysis,plan,theme,settings):
             fact('new',7.1,4.20,5.0,1.16,24)
             fact('contribution',.80,6.10,11.4,.45,23,color=p['gold'])
         elif kind=='sample':
-            T('pilot-label',f['pilotLabel'],.76,1.95,3.0,.45,24,bold=True)
+            T('pilot-label',required_text('pilotLabel'),.76,1.95,3.0,.45,24,bold=True)
             fact('pilotN',.76,2.58,3.0,.79,42,fontFace='Arial',bold=True)
             fact('pilotMeaning',.76,3.66,3.1,1.28,21,color=muted)
             L('sampling-split',4.28,2.0,4.28,6.30,p['rule'],1)
@@ -234,7 +257,7 @@ def compile_editorial(job,analysis,plan,theme,settings):
             fact('premise',.78,1.98,11.70,.60,25)
             for i,key in enumerate(['observed','counterfactual']):
                 x=.80+i*6.20
-                T(key+'-label',f[key+'Label'],x,3.00,5.20,.50,23,bold=True)
+                T(key+'-label',required_text(key+'Label'),x,3.00,5.20,.50,23,bold=True)
                 fact(key,x,3.77,5.15,1.00,28)
             T('minus','−',6.25,3.85,.55,.55,35,fontFace='Arial',color=p['green'])
             L('comparison-rule',.8,5.20,12.50,5.20,p['rule'],1)
@@ -331,15 +354,20 @@ def compile_editorial(job,analysis,plan,theme,settings):
         'designMethodology':'baoyu-design','designSystem':'modern-scientific-editorial','theme':theme,'slides':slides,
         'planSha256':sha(job/'C/plan.json'),'analysisSha256':sha(job/'B/analysis.json'),
         'scientificReviewSha256':sha(job/'B/review.json'),'narrativeReviewSha256':sha(job/'C/review.json')}
-    from .editorial_quality import policy,preflight
+    from .editorial_quality import policy
     spec['editorialQualityPolicy']=policy();spec['deliveryTiming']=plan.get('deliveryTiming',{})
     from .research import active
     if active(read(job/'run.json')):spec['workflowContract']='generalized-editorial-v1'
     if expert:spec.update(expertContract=EXPERT_CONTRACT,themeProfile=profile)
     from . import layout_capacity
-    recovery = layout_capacity.configuration(job)
-    if recovery:
-        layout_capacity.check_contract(job,spec)
+    layout_capacity.check_contract(job,spec)
+    return spec
+
+def render_design(job,spec,settings):
+    from . import layout_capacity
+    from .editorial_quality import preflight
+    recovery=layout_capacity.configuration(job)
+    p=editorial_palette(spec['theme'],settings)
     quality=preflight(spec,settings)
     write(job/'D/editorial-quality.json',quality)
     require(quality['status']!='blocked','EDITORIAL_QUALITY','Editorial preflight: '+str(quality['findings']))

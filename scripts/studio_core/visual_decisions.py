@@ -33,7 +33,8 @@ def layout_for(slide):
     if decision is None:
         return None
     require(isinstance(decision, dict) and decision.get('version') == VERSION
-            and decision.get('relation') in RECIPES, 'DESIGN_RELATION', 'Unknown experimental relation.')
+            and isinstance(decision.get('relation'),str) and decision['relation'] in RECIPES,
+            'DESIGN_RELATION', 'Unknown experimental relation.')
     return RECIPES[decision['relation']]
 
 
@@ -42,26 +43,28 @@ def validate(job, slide, claims, evidence):
     require(layout == slide['layout'], 'DESIGN_RELATION', 'Explicit layout conflicts with the design decision.')
     visual = slide['visual']
     decision = visual['designDecision']
-    text = visual['text']
+    text = visual.get('text', {})
     require(all(text.get(key) for key in FIELDS[layout]), 'DESIGN_CONTENT', 'Missing visible scientific label.')
     require(all(isinstance(decision.get(key), str) and decision[key].strip()
                 for key in ('readingTask', 'fallback')), 'DESIGN_REVIEW', 'Record a reading task and fallback.')
     if layout == 'journal-cover':
         doi = decision.get('publicationDoi', '')
         page = read(job/'A/paper.json')['pages'][0]['text']
-        require(doi and re.fullmatch(r'10\.\d{4,9}/[-.a-zA-Z0-9]+', doi) and doi in page,
+        require(isinstance(doi,str) and re.fullmatch(r'10\.\d{4,9}/[-.a-zA-Z0-9]+', doi) and doi in page,
                 'DESIGN_BIBLIOGRAPHY', 'Publication DOI must appear in the original title page.')
     if layout == 'metric-table':
         cells = decision.get('metricCells', {})
         keys = {f'm{row}{column}' for row in 'ABCD' for column in (1,2)}
-        require(set(cells) == keys, 'DESIGN_METRIC_SOURCE', 'Bind both numbers in every metric cell.')
+        require(isinstance(cells,dict) and set(cells) == keys and all(isinstance(ref,dict) for ref in cells.values()),
+                'DESIGN_METRIC_SOURCE', 'Bind both numbers in every metric cell.')
         for key, ref in cells.items():
             cid = ref.get('claimId')
             positions = ref.get('quantityIndices', [])
-            quantities = claims.get(cid, {}).get('quantities', [])
-            require(cid in slide['claimIds'] and len(positions) == 2
-                    and all(type(pos) is int and 0 <= pos < len(quantities) for pos in positions),
+            require(cid in slide['claimIds'] and isinstance(positions,list) and len(positions) == 2,
                     'DESIGN_METRIC_SOURCE', 'A metric and its reported dispersion need a reviewed source pair.')
+            quantities = claims[cid].get('quantities', [])
+            require(all(type(pos) is int and 0 <= pos < len(quantities) for pos in positions),
+                    'DESIGN_METRIC_SOURCE', 'Invalid source positions for metric and dispersion.')
             visible = re.fullmatch(r'\s*([0-9.]+)\s*±\s*([0-9.]+)\s*', text[key])
             require(visible and tuple(map(Decimal,visible.groups()))
                     == tuple(Decimal(str(quantities[pos]['value'])) for pos in positions),
@@ -72,6 +75,8 @@ def validate(job, slide, claims, evidence):
         require(parent_id in assets, 'DESIGN_SOURCE_PARENT', 'Use a reviewed original figure.')
         parent = assets[parent_id]
         parts = decision.get('parts', [])
+        require(isinstance(parts,list) and all(isinstance(part,str) for part in parts),
+                'DESIGN_PANELS', 'Specify source region IDs as strings.')
         count_ok = (not parts if layout == 'figure-spread' else len(parts) == 2 if layout == 'figure-focus'
                     else len(parts) in (2, 3))
         require(count_ok and len(parts) == len(set(parts)), 'DESIGN_PANELS', 'Specify distinct reviewed source regions.')
@@ -87,13 +92,15 @@ def validate(job, slide, claims, evidence):
                 'Declare the minimum width for the required printed evidence.')
     if layout == 'threshold-plane':
         axes = decision.get('cutoffs', {})
+        require(isinstance(axes,dict) and all(isinstance(axes.get(key,{}),dict) for key in ('xHigh','yLow','yHigh')),
+                'DESIGN_THRESHOLD', 'Require a source record for each cutoff.')
         values = []
         bound = {e for cid in slide['claimIds'] for e in claims[cid]['evidenceIds']}
         for key in ('xHigh', 'yLow', 'yHigh'):
             entry = axes.get(key, {})
             value = entry.get('percent')
             locator = entry.get('evidenceId')
-            require(type(value) in (int, float) and 0 < value < 100 and locator in bound
+            require(type(value) in (int, float) and 0 < value < 100 and isinstance(locator,str) and locator in bound
                     and locator in evidence, 'DESIGN_THRESHOLD', 'Require source-bound percent cutoffs.')
             require(any(q['evidenceId'] == locator and Decimal(str(q['value'])) == Decimal(str(value))
                         for cid in slide['claimIds'] for q in claims[cid].get('quantities', []))
