@@ -1,0 +1,15 @@
+{
+  "contract": "academic-deck-review-v1",
+  "renderWidth": 2560,
+  "maskTolerancePixels": 3,
+  "textOverflowTolerancePt": 3,
+  "minimumLargeRasterPpi": 100,
+  "minimumLargeRasterPixelRatio": 0.55,
+  "largeRasterAreaFraction": 0.07,
+  "textDensityReviewCharacters": 420,
+  "minimumTextSizeReviewPt": 11,
+  "maximumTrackingReviewPt": 3.0,
+  "alignmentTolerancePt": 1.5,
+  "rehearsalToleranceFraction": 0.08,
+  "priority": {"P0": "block", "P1": "assess-and-record", "P2": "optional"}
+}

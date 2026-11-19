@@ -1,0 +1,36 @@
+{
+  "contract": "expert-academic-v1",
+  "talk": {
+    "minutes": [5, 60],
+    "slides": [4, 36],
+    "slidesPerMinute": 0.8,
+    "hanCharactersPerMinute": 235,
+    "wordsPerMinute": 140,
+    "minimumScriptFractionForReview": 0.35,
+    "minimumDeckFractionForReview": 0.7
+  },
+  "themes": {
+    "editorial": {},
+    "minimal": {"ink": "212934", "green": "3A5267", "dark": "182332", "muted": "4D5966", "paper": "F5F6F8"},
+    "natural-science": {"ink": "173E37", "green": "256853", "dark": "102F2A", "muted": "4A6157", "paper": "F3F6EF"},
+    "medical": {"ink": "17374A", "green": "14667B", "dark": "112C3B", "muted": "4A5D69", "paper": "F2F7F8"},
+    "engineering": {"ink": "263B59", "green": "355C91", "dark": "192B45", "muted": "516078", "paper": "F1F5FA"},
+    "social-science": {"ink": "48344C", "green": "704D73", "dark": "32273E", "muted": "625466", "paper": "F7F2F6"}
+  },
+  "fonts": ["Microsoft YaHei", "Source Han Sans SC", "Arial"],
+  "minimumScore": 85,
+  "minimumAcademicScore": 20,
+  "criteria": [
+    {"id": "source-fidelity", "dimension": "academic", "points": 15, "critical": true, "question": "Are the important facts, values, comparators and source positions correct?"},
+    {"id": "interpretation-and-originality", "dimension": "academic", "points": 10, "critical": true, "human": true, "question": "Does a domain reader confirm the interpretation, inference boundary and originality assessment?"},
+    {"id": "central-thread", "dimension": "narrative", "points": 10, "question": "Do the question, central results and contribution form a coherent argument for this audience?"},
+    {"id": "selection-and-sequence", "dimension": "narrative", "points": 10, "question": "Does each slide earn its time and does the close synthesize without repeating results mechanically?"},
+    {"id": "spoken-clarity", "dimension": "language", "points": 10, "question": "Are the sentences specific and natural when spoken?"},
+    {"id": "explanations", "dimension": "language", "points": 10, "question": "Are unfamiliar terms, variables and the meaning of the results explained on first use?"},
+    {"id": "projection-legibility", "dimension": "visual", "points": 10, "critical": true, "question": "Do the actual PowerPoint renders retain readable type and figures without clipping or obstruction?"},
+    {"id": "visual-hierarchy", "dimension": "visual", "points": 5, "question": "Do layout, spacing, hierarchy and contrast guide the eye to the evidence?"},
+    {"id": "data-and-equations", "dimension": "data", "points": 10, "critical": true, "question": "Are formulas, symbols, units, axes, categories and uncertainty faithful to the source?"},
+    {"id": "notes-and-pace", "dimension": "delivery", "points": 10, "question": "Can the script and pauses fit the slot and support the transitions? Record whether timing was rehearsed."}
+  ],
+  "criticalFindings": ["fabricated-data", "critical-formula", "causal-misstatement", "misleading-figure", "severe-layout"]
+}
