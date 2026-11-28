@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-preview.1 — experimental pre-release
+
+- Shared C/D contract detects a missing document title and required recipe fields before rendering.
+- Includes reviewed scientific planning, case-independent native layout, precise PPTX edits and source-bound cross-file checks from the frozen candidate.
+- Ships opt-in scientific relation, completeness, preservation and layout recovery modules. Experimental gains remain unverified at full-deck level.
+- Rebuilds the portable release manifest from the verified Preview 1 source tree.
+
 ## 0.3.0-dev.4 — local participant-flow candidate
 
 - Bind participant counts to a study, population, phase, group, time point, analysis set and exact source location in cross-file review.

@@ -10,7 +10,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = '2.3.0-expert.2'
-PACKAGE_VERSION = '0.3.0-dev.4'
+PACKAGE_VERSION = '0.3.0-preview.1'
 EXPERT_CONTRACT = 'expert-academic-v1'
 RUNTIME = Path(os.environ.get('ACADEMIC_PPT_RUNTIME', str(ROOT/'.runtime'))).expanduser().resolve()
 WORKSPACE = Path(os.environ.get('ACADEMIC_PPT_WORKSPACE', str(Path.cwd()))).expanduser().resolve()

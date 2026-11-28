@@ -2,12 +2,14 @@
 name: academic-paper-to-ppt
 description: 将学术论文与补充材料制作成证据可追溯的可编辑 PPTX，或对已有学术 PPTX 做精准局部修改、跨文件事实与讲稿核验、实际 PowerPoint 渲染及定稿审查。用于论文精读、组会和学术会议汇报。
 metadata:
-  version: "0.3.0-dev.4"
+  version: "0.3.0-preview.1"
   engine: "2.3.0-expert.2"
   compatibility: "Validated Windows x64 local workflow; PowerPoint required for final rendering."
 ---
 
 # Academic Paper to PPT
+
+v0.3.0-preview.1 为实验性预发布。应在独立项目使用并核实[已知限制](KNOWN-LIMITATIONS.md)。默认按通用工作流运行，额外设计与证据机制由操作者明确启用，见[实验设置](references/preview-experiments.md)。
 
 本文件所在目录为`<SKILL_ROOT>`，不是用户项目根。所有脚本、配置、已许可指导和运行资源都相对此目录定位。`<WORKSPACE>`为当前用户工作目录，或显式配置的`ACADEMIC_PPT_WORKSPACE`；每次运行写独立`work/<时间戳-ID>`。不得依赖开发者电脑路径、旧论文或私有审计。先读[安装说明](INSTALLATION.md)、[组件边界](references/components.md)及[验证范围](references/validated-baseline.md)。
 
